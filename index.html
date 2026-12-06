@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoPulse Workshop Pro — Smart Garage & Customer Portal</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons via CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- jsPDF via CDN for instant client-side PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#0f172a',
+            },
+            amber: {
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- HACKATHON DEMO HELPER BAR (Always accessible at top for live pitching) -->
+  <!-- ===================================================================== -->
+  <div class="bg-slate-950 text-white text-xs py-2 px-4 border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950">
+          <i class="fa-solid fa-bolt mr-1"></i> HACKATHON LIVE DEMO
+        </span>
+        <span class="text-slate-300 hidden sm:inline">1-Click Role Switcher:</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="quickLogin('foreman')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-wrench"></i> Demo Foreman
+        </button>
+        <button onclick="quickLogin('customer')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-car"></i> Demo Customer (2 Cars)
+        </button>
+        <button onclick="resetDemoData()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium transition flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate-right"></i> Reset Demo Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST & EMAIL DISPATCH MODAL CONTAINER                                -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Simulated Email Dispatch Modal -->
+  <div id="email-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-fade">
+      <div class="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+            <i class="fa-solid fa-paper-plane text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base">Automated Email Dispatched</h3>
+            <p class="text-xs text-blue-100">SMTP Gateway & In-App Push Triggered</p>
+          </div>
+        </div>
+        <button onclick="closeEmailModal()" class="text-white/80 hover:text-white p-1.5 rounded-lg">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-slate-500 font-medium">To:</span>
+            <span id="email-modal-to" class="font-semibold text-slate-900 font-mono">ali@example.com</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500 font-medium">From:</span>
+            <span class="font-medium text-slate-700">Apex Auto Garage &lt;service@apexautogarage.my&gt;</span>
+          </div>
+          <div class="border-t border-slate-200 pt-2">
+            <span class="text-slate-500 font-medium block text-xs uppercase tracking-wider mb-1">Subject</span>
+            <p id="email-modal-subject" class="font-bold text-slate-900"></p>
+          </div>
+        </div>
+        <div class="bg-blue-50/60 border border-blue-100 rounded-xl p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed" id="email-modal-body"></div>
+        <div class="flex items-center justify-between pt-2">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+            <i class="fa-solid fa-circle-check"></i> Delivered & Synced to Customer Portal
+          </span>
+          <button onclick="closeEmailModal()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION ROOT                                                 -->
+  <!-- ===================================================================== -->
+  <div id="app" class="flex-1 flex flex-col"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT (State, Seed Data, PDF Engine, UI Views)       -->
+  <!-- ===================================================================== -->
+  <script src="app.js"></script>
+</body>
+</html>

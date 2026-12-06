@@ -1,153 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoPulse Workshop Pro — Smart Garage & Customer Portal</title>
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Font Awesome Icons via CDN -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <!-- jsPDF via CDN for instant client-side PDF generation -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+const EMAILJS_PUBLIC_KEY = "CdUoDQpw9BwjA2dGY";
+const EMAILJS_SERVICE_ID = "service_hecmqkd";
+const EMAILJS_TEMPLATE_ID = "template_yl6atdn";
 
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8',
-              900: '#0f172a',
-            },
-            amber: {
-              500: '#f59e0b',
-              600: '#d97706',
-            }
-          }
-        }
-      }
-    };
-  </script>
-  <style>
-    /* Custom scrollbar and subtle transitions */
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
+if (window.emailjs && EMAILJS_PUBLIC_KEY !== "YOUR_PUBLIC_KEY") {
+  emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+}
+
+function sendRealEmail(toEmail, toName, subject, message) {
+  if (!window.emailjs || EMAILJS_PUBLIC_KEY === "YOUR_PUBLIC_KEY" || EMAILJS_TEMPLATE_ID === "YOUR_TEMPLATE_ID") {
+    showToast("EmailJS keys not set yet; showing preview modal only.", "warning");
+    return;
+  }
+  emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+    to_email: toEmail,
+    to_name: toName,
+    subject: subject,
+    message: message
+  }).then(
+    () => showToast("Real email sent to " + toEmail + "!", "success"),
+    (err) => {
+      console.error("EmailJS error:", err);
+      showToast("EmailJS send failed ? check service/template IDs.", "warning");
     }
-    .plate-badge {
-      font-family: 'JetBrains Mono', monospace;
-      letter-spacing: 0.06em;
-    }
-    @keyframes slideIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .animate-fade {
-      animation: slideIn 0.25s ease-out forwards;
-    }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col">
+  );
+}
 
-  <!-- ===================================================================== -->
-  <!-- HACKATHON DEMO HELPER BAR (Always accessible at top for live pitching) -->
-  <!-- ===================================================================== -->
-  <div class="bg-slate-950 text-white text-xs py-2 px-4 border-b border-slate-800 sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950">
-          <i class="fa-solid fa-bolt mr-1"></i> HACKATHON LIVE DEMO
-        </span>
-        <span class="text-slate-300 hidden sm:inline">1-Click Role Switcher:</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="quickLogin('foreman')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition flex items-center gap-1.5 shadow-sm">
-          <i class="fa-solid fa-wrench"></i> Demo Foreman
-        </button>
-        <button onclick="quickLogin('customer')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition flex items-center gap-1.5 shadow-sm">
-          <i class="fa-solid fa-car"></i> Demo Customer (2 Cars)
-        </button>
-        <button onclick="resetDemoData()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium transition flex items-center gap-1.5">
-          <i class="fa-solid fa-rotate-right"></i> Reset Demo Data
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- TOAST & EMAIL DISPATCH MODAL CONTAINER                                -->
-  <!-- ===================================================================== -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
-
-  <!-- Simulated Email Dispatch Modal -->
-  <div id="email-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-fade">
-      <div class="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-            <i class="fa-solid fa-paper-plane text-lg"></i>
-          </div>
-          <div>
-            <h3 class="font-bold text-base">Automated Email Dispatched</h3>
-            <p class="text-xs text-blue-100">SMTP Gateway & In-App Push Triggered</p>
-          </div>
-        </div>
-        <button onclick="closeEmailModal()" class="text-white/80 hover:text-white p-1.5 rounded-lg">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-      <div class="p-6 space-y-4">
-        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-sm">
-          <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">To:</span>
-            <span id="email-modal-to" class="font-semibold text-slate-900 font-mono">ali@example.com</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">From:</span>
-            <span class="font-medium text-slate-700">Apex Auto Garage &lt;service@apexautogarage.my&gt;</span>
-          </div>
-          <div class="border-t border-slate-200 pt-2">
-            <span class="text-slate-500 font-medium block text-xs uppercase tracking-wider mb-1">Subject</span>
-            <p id="email-modal-subject" class="font-bold text-slate-900"></p>
-          </div>
-        </div>
-        <div class="bg-blue-50/60 border border-blue-100 rounded-xl p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed" id="email-modal-body"></div>
-        <div class="flex items-center justify-between pt-2">
-          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
-            <i class="fa-solid fa-circle-check"></i> Delivered & Synced to Customer Portal
-          </span>
-          <button onclick="closeEmailModal()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition">
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MAIN APPLICATION ROOT                                                 -->
-  <!-- ===================================================================== -->
-  <div id="app" class="flex-1 flex flex-col"></div>
-
-  <!-- ===================================================================== -->
-  <!-- APPLICATION JAVASCRIPT (State, Seed Data, PDF Engine, UI Views)       -->
-  <!-- ===================================================================== -->
-  <script>
-    /*************************************************************************
+/*************************************************************************
      * 1. STATE MANAGEMENT & REALISTIC MALAYSIAN WORKSHOP SEED DATA
      *************************************************************************/
     const STORAGE_KEY = 'autopulse_workshop_pro_v1';
@@ -1173,6 +1051,29 @@
           createdReminders.map(r => `• ${r.itemName}: at ${r.dueMileage.toLocaleString()} km OR on ${r.dueDate}`).join('\n');
       }
 
+      const itemizedLines = formattedItems
+        .map((it, i) => `${i + 1}. ${it.name} (Qty: ${it.qty} x RM ${it.price.toFixed(2)}) = RM ${(it.qty * it.price).toFixed(2)}`)
+        .join('\n');
+      const fullInvoiceEmailBody =
+        `Thank you for servicing your ${veh.make} ${veh.model} (${veh.year}) at ${WORKSHOP_INFO.name}.\n\n` +
+        `INVOICE SUMMARY\n` +
+        `----------------------------------------\n` +
+        `Invoice No.: ${invoiceId}\n` +
+        `Date: ${today}\n` +
+        `Plate No.: ${veh.plate}\n` +
+        `Service Mileage: ${currentMileage.toLocaleString()} km\n\n` +
+        `ITEMS & SERVICES\n` +
+        `${itemizedLines}\n` +
+        `----------------------------------------\n` +
+        `GRAND TOTAL: RM ${grandTotal.toFixed(2)}` +
+        `${reminderSummaryText.replace(/\u2022/g, '-').replace(/\u2014/g, '-')}\n\n` +
+        `Your official PDF receipt (${invoiceId}_${veh.plate.replace(/\s+/g, '_')}.pdf) is ready in your AutoPulse Customer Portal.`;
+      sendRealEmail(
+        veh.ownerEmail,
+        veh.ownerName,
+        `[${WORKSHOP_INFO.name}] Service Invoice ${invoiceId} for ${veh.plate}`,
+        fullInvoiceEmailBody
+      );
       openEmailModal(
         veh.ownerEmail,
         `[${WORKSHOP_INFO.name}] Service Invoice ${invoiceId} for ${veh.plate}`,
@@ -1286,6 +1187,26 @@
 
       if (triggeredCount > 0) {
         const sampleRem = state.reminders.find(r => r.status !== 'Upcoming') || state.reminders[0];
+        const reminderEmailBody =
+          `This is an automated service reminder from ${WORKSHOP_INFO.name} for your vehicle ${sampleRem.plate}.
+
+` +
+          `Service Item: ${sampleRem.itemName}
+` +
+          `Due Mileage: ${Number(sampleRem.dueMileage).toLocaleString()} km
+` +
+          `Due Date: ${sampleRem.dueDate}
+` +
+          `Policy: Whichever comes first
+
+` +
+          `Log in to your AutoPulse Customer Portal to book an available workshop slot in 1 click!`;
+        sendRealEmail(
+          sampleRem.ownerEmail,
+          sampleRem.ownerEmail,
+          `[Service Reminder] ${sampleRem.plate} - ${sampleRem.itemName} Due Soon`,
+          reminderEmailBody
+        );
         openEmailModal(
           sampleRem.ownerEmail,
           `[Service Reminder] ${sampleRem.plate} — ${sampleRem.itemName} Due Soon`,
@@ -2562,6 +2483,5 @@
     window.addEventListener('DOMContentLoaded', () => {
       render();
     });
-  </script>
-</body>
-</html>
+
+
